@@ -67,8 +67,9 @@ function toast(msg, type, ms) {
   const el = document.createElement('div'); el.className = 'toast ' + (type || 'in'); el.setAttribute('role', 'status');
   const ic = { ok: 'check_circle', er: 'error', wa: 'warning', in: 'info' }[type || 'in'];
   el.innerHTML = '<span class="material-symbols-outlined fill" style="font-size:20px">' + ic + '</span><span>' + esc(msg) + '</span>';
-  $('#toasts').appendChild(el); setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 300); }, ms || 3200);
-  const all = $$('.toast', $('#toasts')); if (all.length > 3) all[0].remove();
+  $('#toasts').appendChild(el); setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 300); }, ms || 2400);
+  const all = $$('.toast', $('#toasts')); if (all.length > 2) all[0].remove();
+  if (window.Snd && type && type !== 'in') Snd.sfx(type === 'er' ? 'bad' : type === 'ok' ? 'ok' : 'ding');
 }
 window.addEventListener('online', () => { $('#netbar').style.display = 'none'; toast('Kembali online', 'ok'); document.dispatchEvent(new Event('ev:online')); });
 window.addEventListener('offline', () => { $('#netbar').style.display = 'block'; });

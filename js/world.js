@@ -7,8 +7,8 @@ const World = (() => {
   let T = null, renderer, scene, camera, canvas, me, raf = 0, running = false, last = 0, ok = false, failed = false, ready = null;
   const remotes = new Map(), colliders = [], tags = {}, markers = {}, plates = [], geoC = {}, matC = {};
   const inp = { x: 0, y: 0, keys: {}, jump: false }, st = { x: 0, z: 9, r: Math.PI, vy: 0, y: 0, moving: false };
-  let anim = null, idleHint = '💡 Dekati tanda seru kuning (!) untuk mulai misi soal!', hintCache = '', target = null, gEl = null, gA = null, gT = null, gShow = false, gKey = '', missions = [], near = null, onInteract = null, meInfo = { nama: '-', level: 1, avatar: 0 }, slowFrames = 0, dprLow = false;
-  const SPEED = 7.2;
+  let cyaw = Math.PI, opts = { names: true }, anim = null, idleHint = null, hintCache = '', target = null, gEl = null, gA = null, gT = null, gShow = false, gKey = '', missions = [], near = null, onInteract = null, meInfo = { nama: '-', level: 1, avatar: 0 }, slowFrames = 0, dprLow = false;
+  const SPEED = 7.2, TURN = 1.7;   // TURN = kecepatan belok (rad/detik)
 
   function Mesher() {
     const P = [], N = [], C = [], F = [[[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1], 1, 0, 0], [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0], -1, 0, 0], [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0], 0, 1, 0], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1], 0, -1, 0], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1], 0, 0, 1], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0], 0, 0, -1]];
@@ -154,8 +154,8 @@ const World = (() => {
     else if (a.acc === 'syal') { part(body, 1.2, .25, .7, 0, 2.05, 0, a.c); part(body, .25, .8, .1, .35, 1.6, .38, a.c); } else if (a.acc === 'ekor') part(body, .35, .35, .9, 0, 1, -.7, a.c);
     g.userData = { legL, legR, armL, armR, body, ph: Math.random() * 6 }; g.scale.setScalar(.85); return g;
   }
-  function animate(g, moving, dt) {
-    const u = g.userData; u.ph += dt * (moving ? 11 : 0); const s = moving ? Math.sin(u.ph) * .85 : 0;
+  function animate(g, moving, dt, rev) {
+    const u = g.userData; u.ph += dt * (moving ? (rev ? -11 : 11) : 0); const s = moving ? Math.sin(u.ph) * .85 : 0;
     u.legL.rotation.x = s; u.legR.rotation.x = -s; u.armL.rotation.x = -s; u.armR.rotation.x = s; u.body.position.y = moving ? Math.abs(Math.sin(u.ph)) * .12 : Math.sin(performance.now() / 600 + u.ph) * .03;
   }
 
@@ -178,30 +178,38 @@ const World = (() => {
     if (dt > .034) { if (++slowFrames > 50 && !dprLow) { dprLow = true; renderer.setPixelRatio(1); resize(); } } else slowFrames = Math.max(0, slowFrames - 1);
     let ix = inp.x, iy = inp.y; const k = inp.keys;
     if (k.ArrowLeft || k.a) ix -= 1; if (k.ArrowRight || k.d) ix += 1; if (k.ArrowUp || k.w) iy -= 1; if (k.ArrowDown || k.s) iy += 1;
-    const m = Math.hypot(ix, iy); st.moving = m > .12;
-    if (st.moving) { const f = Math.min(1, m); ix /= m; iy /= m; const nx = st.x + ix * SPEED * f * dt, nz = st.z + iy * SPEED * f * dt; [st.x, st.z] = collide(nx, nz); st.r = Math.atan2(ix, iy); }
-    if (inp.jump && st.y <= 0.001) { st.vy = 7.5; inp.jump = false; } st.vy -= 20 * dt; st.y = Math.max(0, st.y + st.vy * dt); if (st.y === 0 && st.vy < 0) st.vy = 0;
-    me.position.set(st.x, st.y, st.z); let dr = st.r - me.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); me.rotation.y += dr * Math.min(1, dt * 14); animate(me, st.moving && st.y < .05, dt);
-    remotes.forEach(r => { const dx = r.tx - r.g.position.x, dz = r.tz - r.g.position.z, d = Math.hypot(dx, dz), mv = d > .15; r.g.position.x += dx * Math.min(1, dt * 3.2); r.g.position.z += dz * Math.min(1, dt * 3.2); if (mv) { let a = Math.atan2(dx, dz) - r.g.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); r.g.rotation.y += a * Math.min(1, dt * 10); } animate(r.g, mv, dt); });
-    const W = canvas.clientWidth, H = canvas.clientHeight, portrait = H > W, dist = portrait ? 15 : 12, hgt = portrait ? 11 : 9;
-    camera.position.x += (st.x - camera.position.x) * Math.min(1, dt * 6); camera.position.z += (st.z + dist - camera.position.z) * Math.min(1, dt * 6); camera.position.y += (hgt - camera.position.y) * Math.min(1, dt * 4);
-    camera.lookAt(camera.position.x, 1.5, st.z - 1.5);
+    const m = Math.hypot(ix, iy); st.moving = m > .12; let rev = false;
+    if (k.q) st.r += 1.9 * dt; if (k.r) st.r -= 1.9 * dt;   // Q / R = putar pandangan
+    if (st.moving) {
+      const f = Math.min(1, m), ux = ix / m, uy = iy / m;
+      if (Math.abs(ux) > .22) st.r -= ux * f * TURN * dt;   // belok kiri/kanan: karakter & kamera berputar bersama
+      const fx = Math.sin(st.r), fz = Math.cos(st.r), rx = -Math.cos(st.r), rz = Math.sin(st.r), fw = -uy * (uy > 0 ? .6 : 1), sd = ux * .5, sp = SPEED * f * dt;
+      [st.x, st.z] = collide(st.x + (fx * fw + rx * sd) * sp, st.z + (fz * fw + rz * sd) * sp); rev = uy > .25 && Math.abs(ux) < .7;
+    }
+    if (inp.jump && st.y <= 0.001) { st.vy = 7.5; inp.jump = false; Snd.sfx('jump'); } st.vy -= 20 * dt; st.y = Math.max(0, st.y + st.vy * dt); if (st.y === 0 && st.vy < 0) st.vy = 0;
+    me.position.set(st.x, st.y, st.z); let dr = st.r - me.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); me.rotation.y += dr * Math.min(1, dt * 14); animate(me, st.moving && st.y < .05, dt, rev);
+    remotes.forEach(r => { const dx = r.tx - r.g.position.x, dz = r.tz - r.g.position.z, d = Math.hypot(dx, dz), mv = d > .15; r.g.position.x += dx * Math.min(1, dt * 3.2); r.g.position.z += dz * Math.min(1, dt * 3.2); const tg = r.tr != null ? r.tr : (mv ? Math.atan2(dx, dz) : null); if (tg != null) { let a = tg - r.g.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); r.g.rotation.y += a * Math.min(1, dt * 8); } animate(r.g, mv, dt); });
+    const W = canvas.clientWidth, H = canvas.clientHeight, portrait = H > W, dist = portrait ? 13 : 11, hgt = portrait ? 8.5 : 7.5;
+    let da = st.r - cyaw; da = Math.atan2(Math.sin(da), Math.cos(da)); cyaw += da * Math.min(1, dt * 5);
+    const cfx = Math.sin(cyaw), cfz = Math.cos(cyaw), crx = -Math.cos(cyaw), crz = Math.sin(cyaw), k6 = Math.min(1, dt * 8);
+    camera.position.x += (st.x - cfx * dist - camera.position.x) * k6; camera.position.z += (st.z - cfz * dist - camera.position.z) * k6; camera.position.y += (hgt - camera.position.y) * Math.min(1, dt * 4);
+    camera.lookAt(st.x + cfx * 6, 1.2, st.z + cfz * 6);
     if (anim) anim(t / 1000, dt);
     renderer.render(scene, camera);
     // label & marker (DOM overlay)
-    const v = new T.Vector3(); v.set(st.x, 3.9, st.z); place(label('me', meInfo.nama + ' • Lv ' + meInfo.level, 'me'), v, W, H);
+    const v = new T.Vector3();
     const arr = []; remotes.forEach((r, id) => arr.push([id, r, Math.hypot(r.g.position.x - st.x, r.g.position.z - st.z)])); arr.sort((a, b) => a[2] - b[2]);
-    arr.forEach((a, i) => { const el = label(a[0], a[1].text); if (i < 12 && a[2] < 34) { v.set(a[1].g.position.x, 3.9, a[1].g.position.z); place(el, v, W, H); } else el.style.display = 'none'; });
+    arr.forEach((a, i) => { const el = label(a[0], a[1].text); if (opts.names && i < 5 && a[2] < 20) { v.set(a[1].g.position.x, 3.9, a[1].g.position.z); place(el, v, W, H); } else el.style.display = 'none'; });
     let nm = null, nd = 1e9;
-    missions.forEach(ms => { const s = SLOT[ms.lokasi]; if (!s) return; const d = Math.hypot(s.x - st.x, s.z - st.z), el = markers[ms.id]; if (!el) return; v.set(s.x, 5.2, s.z); if (place(el, v, W, H)) { el.lastChild.textContent = ms.status === 'selesai' ? 'Selesai' : Math.round(d) + 'm'; } if (ms.status !== 'selesai' && d < nd) { nd = d; nm = ms; } });
-    const was = near; near = nd < 6 ? nm : null; if (was !== near) $('#bAct').classList.toggle('near', !!near);
-    const ht = near ? '📍 ' + near.judul + ' — tekan Interaksi untuk mulai!' : idleHint; if (ht !== hintCache) { hintCache = ht; $('#hHint').textContent = ht; }
+    missions.forEach(ms => { const s = SLOT[ms.lokasi]; if (!s) return; const d = Math.hypot(s.x - st.x, s.z - st.z), el = markers[ms.id]; if (!el) return; v.set(s.x, 5.2, s.z); if (place(el, v, W, H)) { el.lastChild.textContent = d < 30 && ms.status !== 'selesai' ? Math.round(d) + 'm' : ''; } if (ms.status !== 'selesai' && d < nd) { nd = d; nm = ms; } });
+    const was = near; near = nd < 6 ? nm : null; if (was !== near) { $('#bAct').classList.toggle('near', !!near); if (near) Snd.sfx('open'); }
+    const ht = near ? '📍 ' + near.judul : idleHint; if (ht !== hintCache) { hintCache = ht; const he = $('#hHint'); he.classList.toggle('hide', !ht); if (ht) he.textContent = ht; }
     const gm = (target && missions.find(m => m.id === target && m.status !== 'selesai')) || nm;   // panah petunjuk ke misi belum selesai
-    if (gEl) { const gs = gm && SLOT[gm.lokasi]; if (!gs) { if (gShow) { gEl.classList.add('hide'); gShow = false; } } else { const dx = gs.x - st.x, dz = gs.z - st.z, dd = Math.round(Math.hypot(dx, dz)), key = gm.id + '|' + dd; if (!gShow) { gEl.classList.remove('hide'); gShow = true; } if (key !== gKey) { gKey = key; gT.textContent = gs.nama + ' • ' + dd + ' m'; } gA.style.transform = 'rotate(' + Math.round(Math.atan2(dx, -dz) * 180 / Math.PI) + 'deg)'; } }
+    if (gEl) { const gs = gm && SLOT[gm.lokasi]; if (!gs) { if (gShow) { gEl.classList.add('hide'); gShow = false; } } else { const dx = gs.x - st.x, dz = gs.z - st.z, dd = Math.round(Math.hypot(dx, dz)), key = gm.id + '|' + dd; if (!gShow) { gEl.classList.remove('hide'); gShow = true; } if (key !== gKey) { gKey = key; gT.textContent = dd + ' m'; gEl.title = gs.nama; } gA.style.transform = 'rotate(' + Math.round(Math.atan2(dx * crx + dz * crz, dx * cfx + dz * cfz) * 180 / Math.PI) + 'deg)'; } }
     plates.forEach(p => { p.material.opacity = (p.userData.o || .35) + Math.sin(t / 300) * .1; });
   }
 
-  function resize() { if (!ok) return; const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  function resize() { if (!ok) return; const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.fov = h > w ? 72 : 60; camera.aspect = w / h; camera.updateProjectionMatrix(); }
 
   function initInput() {
     const j = $('#joy'), k = $('#joyK'); let act = false, pid = null;
@@ -211,12 +219,16 @@ const World = (() => {
     const rs = () => { act = false; inp.x = inp.y = 0; k.style.transform = ''; }; j.addEventListener('pointerup', rs); j.addEventListener('pointercancel', rs);
     $('#bJump').addEventListener('click', () => { inp.jump = true; });
     $('#bAct').addEventListener('click', () => interact());
-    window.addEventListener('keydown', e => { if (App.view !== 'v-world' || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '') || $('#ov').classList.contains('on')) return; const kk = e.key.length === 1 ? e.key.toLowerCase() : e.key; if ('wasd'.includes(kk) && kk.length === 1 || kk.startsWith('Arrow')) { inp.keys[kk] = true; e.preventDefault(); } else if (kk === ' ') { inp.jump = true; e.preventDefault(); } else if (kk === 'e' || kk === 'Enter') interact(); });
+    window.addEventListener('keydown', e => { if (App.view !== 'v-world' || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '') || $('#ov').classList.contains('on')) return; const kk = e.key.length === 1 ? e.key.toLowerCase() : e.key; if ('wasdqr'.includes(kk) && kk.length === 1 || kk.startsWith('Arrow')) { inp.keys[kk] = true; e.preventDefault(); } else if (kk === ' ') { inp.jump = true; e.preventDefault(); } else if (kk === 'e' || kk === 'Enter') interact(); });
     window.addEventListener('keyup', e => { const kk = e.key.length === 1 ? e.key.toLowerCase() : e.key; delete inp.keys[kk]; });
     window.addEventListener('blur', () => { inp.keys = {}; });
+    // geser layar kiri/kanan = putar pandangan (karakter ikut menghadap ke depan)
+    let dg = null; canvas.addEventListener('pointerdown', e => { dg = { id: e.pointerId, x: e.clientX }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { } });
+    canvas.addEventListener('pointermove', e => { if (dg && e.pointerId === dg.id) { st.r += (e.clientX - dg.x) * .0085; dg.x = e.clientX; } });
+    const dgEnd = () => { dg = null; }; canvas.addEventListener('pointerup', dgEnd); canvas.addEventListener('pointercancel', dgEnd);
     new ResizeObserver(resize).observe($('#v-world'));
   }
-  const interact = () => { if (near && onInteract) onInteract(near); else toast('Dekati tanda seru kuning (!) dulu ya.', 'in', 1800); };
+  const interact = () => { if (near && onInteract) { Snd.sfx('tap'); onInteract(near); } else toast('Dekati tanda seru kuning (!) dulu ya.', 'in', 1800); };
 
   async function init() {
     if (ready) return ready;
@@ -244,7 +256,7 @@ const World = (() => {
       seen[o.id] = 1; let r = remotes.get(o.id);
       if (!r) { if (!ok) return; const g = makeAvatar(o.av); g.position.set(o.x, 0, o.z); scene.add(g); r = { g, av: o.av }; remotes.set(o.id, r); }
       if (r.av !== o.av && ok) { const p = r.g.position.clone(); scene.remove(r.g); r.g = makeAvatar(o.av); r.g.position.copy(p); scene.add(r.g); r.av = o.av; }
-      r.tx = o.x; r.tz = o.z; r.text = o.n + ' • Lv ' + o.lv;
+      r.tx = o.x; r.tz = o.z; r.tr = typeof o.r === 'number' ? o.r : null; r.text = o.n;
     });
     remotes.forEach((r, id) => { if (!seen[id]) { scene.remove(r.g); remotes.delete(id); if (tags[id]) { tags[id].remove(); delete tags[id]; } } });
   }
@@ -252,7 +264,7 @@ const World = (() => {
   function stop() { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; inp.x = inp.y = 0; inp.keys = {}; }
   function reset() { stop(); remotes.forEach(r => scene && scene.remove(r.g)); remotes.clear(); $('#wlabels').innerHTML = ''; Object.keys(tags).forEach(k => delete tags[k]); Object.keys(markers).forEach(k => delete markers[k]); }
   return {
-    init, start, stop, reset, setMe, setMissions, setOthers, setIdle: t => { idleHint = t || '💡 Dekati tanda seru kuning (!) untuk mulai misi soal!'; }, setTarget: id => { target = id || null; },
+    init, start, stop, reset, setMe, setMissions, setOthers, setIdle: t => { idleHint = t || null; }, setOpts: o => { Object.assign(opts, o); }, setTarget: id => { target = id || null; },
     // Kit bersama: dipakai mode pengawas CCTV guru agar kota & avatarnya identik dengan tampilan HP siswa
     kit: { ensure: async () => { await LIB.three(); T = window.THREE; }, atmos, buildCity, makeAvatar, animate }, get ok() { return ok; }, get failed() { return failed; },
     state: () => ({ x: Math.round(st.x * 10) / 10, z: Math.round(st.z * 10) / 10, r: Math.round(st.r * 100) / 100 }),

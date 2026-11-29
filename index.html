@@ -79,11 +79,11 @@
         <button class="hb glass" id="bPause" type="button" aria-label="Jeda" style="color:var(--pri)"><span class="material-symbols-outlined fill">pause</span></button>
         <button class="hb glass" id="bFriends" type="button" aria-label="Teman online" style="color:var(--tert-d)"><span class="material-symbols-outlined">public</span></button>
         <button class="hb glass nt" id="bMisi" type="button" aria-label="Misi" style="color:#f5bf34"><span class="material-symbols-outlined">assignment</span></button>
-        <button class="hb glass hide-sm" id="bCostume" type="button" aria-label="Kostum"><span class="material-symbols-outlined">checkroom</span></button>
+        <button class="hb glass" id="bSet" type="button" aria-label="Pengaturan suara dan tampilan"><span class="material-symbols-outlined">settings</span></button>
         <button class="hb glass" id="bMap" type="button" aria-label="Peta mini" style="color:var(--tert)"><span class="material-symbols-outlined">map</span></button>
       </div>
     </div>
-    <div class="hudmid"><div class="hint glass" id="hHint">💡 Ikuti panah ➤ atau sinar kuning ke misi berikutnya!</div><div class="online glass"><i></i><span id="hOnline">1 online</span></div></div>
+    <div class="hudmid"><div class="hint glass hide" id="hHint"></div><div class="online glass" title="Teman online"><i></i><span id="hOnline">1</span></div></div>
     <div class="hudsub"><button type="button" class="mprog glass hide" id="mProg" aria-label="Rekap nilai misi"></button><div class="mguide glass hide" id="mGuide" aria-live="off"><span class="material-symbols-outlined fill" id="gArrow">navigation</span><span id="gTxt"></span></div></div>
     <div class="examban hide" id="examBan"><span class="material-symbols-outlined fill">edit_note</span><span id="examBanT">Ujian sedang berlangsung</span><button type="button" id="examBanGo">Mulai</button></div>
   </div>
@@ -174,6 +174,7 @@
 <noscript><p style="position:fixed;inset:0;background:#100c38;color:#e3dfff;display:grid;place-items:center;margin:0;font-family:sans-serif;text-align:center;padding:24px;z-index:1000">EduVerse membutuhkan JavaScript. Aktifkan JavaScript di browser Anda.</p></noscript>
 <script src="js/config.js"></script>
 <script src="js/core.js"></script>
+<script src="js/audio.js"></script>
 <script src="js/world.js"></script>
 <script src="js/student.js"></script>
 <script src="js/teacher.js"></script>

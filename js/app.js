@@ -2,6 +2,8 @@
    EduVerse — titik masuk aplikasi (dimuat paling akhir)
    ===================================================================== */
 (function main() {
+  ['pointerdown', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, () => Snd.unlock(), { passive: true, capture: true }));   // browser baru mengizinkan suara setelah layar disentuh
+  document.addEventListener('click', e => { if (e.target.closest('button,.opt,.avb') && !$('#tapp').classList.contains('on') && !$('#tlogin').classList.contains('on')) Snd.sfx('tap'); }, true);
   setTheme(store.get('ev_theme', 'light')); tBind(); authBind(); Stu.initJoin(); showView('v-landing');
   const hide = () => { const b = $('#boot'); if (b) { b.style.opacity = '0'; setTimeout(() => b.remove(), 260); } };
   // Jika font ikon gagal dimuat (offline), sembunyikan teks ligatur agar layout tidak rusak

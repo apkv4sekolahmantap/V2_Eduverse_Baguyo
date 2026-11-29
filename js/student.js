@@ -4,6 +4,7 @@
    ===================================================================== */
 const Stu = (() => {
   let B = null, syncT = 0, syncOn = false, A = null, seenMemo = '', seenWarn = '', joinMode = 'kode', joinAv = 0, others = [], profTab = 'nilai', rankTab = 'total', mapT = 0, bound = false;
+  const UI = Object.assign({ names: true, hints: false }, store.get('ev_ui', {})), applyUI = () => { World.setOpts({ names: UI.names }); updProg(); };
   const sync = () => Math.max(2, (B && B.cfg && B.cfg.sync) || 4) * 1000;
   const L = i => String.fromCharCode(65 + i);
   const scCls = n => n >= 80 ? '' : n >= 60 ? 'mid' : 'low';
@@ -39,17 +40,17 @@ const Stu = (() => {
   /* ---------- Masuk dunia ---------- */
   function enter(d, cached) {
     saveSession('siswa', d.token, d.user, d.boot); B = d.boot; if (!cached) App.offset = B.now - Date.now();
-    bindOnce(); World.reset(); showView('v-world'); hud();
+    bindOnce(); World.reset(); showView('v-world'); hud(); applyUI(); Snd.music('dunia');
     World.init().then(() => { World.setMe({ nama: B.user.nama, level: B.user.level, avatar: B.user.avatar }); World.setMissions(B.missions); if (App.view === 'v-world') World.start(); });
     if (!cached) toast('Selamat datang, ' + B.user.nama + '! 🎮', 'ok');
     syncOn = true; clearTimeout(syncT); loop(true);
   }
   function refresh(boot) { B = boot; App.offset = boot.now - Date.now(); store.set('ev_boot_siswa', boot); hud(); if (World.ok) World.setMissions(B.missions); }
   function hud() {
-    const u = B.user; $('#hAv').innerHTML = avatarSVG(u.avatar, 34, '#2a2460'); $('#hName').textContent = u.nama; $('#hLv').textContent = 'Level ' + u.level + ' • ' + u.xp + '/' + u.xpNext + ' XP'; $('#hXp').style.width = Math.round(u.xp / u.xpNext * 100) + '%';
+    const u = B.user; $('#hAv').innerHTML = avatarSVG(u.avatar, 34, '#2a2460'); $('#hName').textContent = u.nama; $('#hLv').textContent = 'Lv ' + u.level; $('#hXp').style.width = Math.round(u.xp / u.xpNext * 100) + '%';
     World.setMe({ nama: u.nama, level: u.level, avatar: u.avatar });
     const ex = B.ujian.filter(x => x.status === 'berlangsung' && x.saya !== 'selesai')[0], ban = $('#examBan');
-    ban.classList.toggle('hide', !ex || !!A); if (ex) { $('#examBanT').textContent = ex.jenis + ' “' + ex.judul + '” sedang berlangsung'; ban.dataset.id = ex.id; $('#examBanGo').textContent = ex.saya === 'berjalan' ? 'Lanjutkan' : 'Mulai'; }
+    ban.classList.toggle('hide', !ex || !!A); if (ex) { $('#examBanT').textContent = ex.jenis + ' berlangsung'; ban.dataset.id = ex.id; $('#examBanGo').textContent = ex.saya === 'berjalan' ? 'Lanjutkan' : 'Mulai'; }
     $('#bMisi').classList.toggle('nt', B.missions.some(m => m.status !== 'selesai') || !!ex); updProg();
   }
   function loop(first) {
@@ -62,7 +63,7 @@ const Stu = (() => {
   }
   function apply(d) {
     if (d.mv && B.mv && d.mv !== B.mv && !A) { B.mv = d.mv; apiT('apiStudentBoot').then(b => { if (!A) { refresh(b); toast('📌 Ada misi/ujian baru dari gurumu!', 'wa', 4000); } }).catch(() => { }); }
-    others = d.others; World.setOthers(d.others); $('#hOnline').textContent = d.online + ' online'; App.offset = d.now - Date.now(); notices(d);
+    others = d.others; World.setOthers(d.others); $('#hOnline').textContent = d.online; App.offset = d.now - Date.now(); notices(d);
     let ch = false; (d.ex || []).forEach(e => { const u = B.ujian.find(x => x.id === e.id); if (u && u.status !== e.st) { if (e.st === 'berlangsung' && u.status === 'dijadwalkan') toast('📝 ' + u.jenis + ' “' + u.judul + '” sudah dimulai!', 'wa', 6000); u.status = e.st; ch = true; } }); if (ch) hud();
   }
   function notices(d) {
@@ -86,8 +87,9 @@ const Stu = (() => {
   function updProg() {
     const s = stat(), el = $('#mProg'); if (!s.ms.length) { el.classList.add('hide'); World.setIdle(null); return; }
     el.className = 'mprog glass ' + (s.all ? 'all' : 'pend');
-    el.innerHTML = s.all ? '<span class="material-symbols-outlined fill">verified</span>Semua misi sudah selesai!' : '<span class="material-symbols-outlined fill">flag</span>Misi ' + s.done.length + '/' + s.ms.length + ' • <u>' + s.pend.length + ' belum selesai</u>';
-    World.setIdle(s.all ? '🎉 Semua misi sudah selesai! Ketuk lencana hijau di atas untuk melihat rekap nilaimu.' : '🚩 Masih ada ' + s.pend.length + ' misi belum selesai — ikuti panah ➤ atau sinar kuning!');
+    el.innerHTML = s.all ? '<span class="material-symbols-outlined fill">verified</span>Selesai' : '<span class="material-symbols-outlined fill">flag</span>' + s.done.length + '/' + s.ms.length;
+    el.setAttribute('aria-label', s.all ? 'Semua misi sudah selesai' : s.pend.length + ' misi belum selesai'); el.title = s.all ? 'Semua misi sudah selesai' : s.pend.length + ' misi belum selesai';
+    World.setIdle(UI.hints ? (s.all ? '🎉 Semua misi selesai!' : '🚩 ' + s.pend.length + ' misi belum selesai — ikuti panah ➤') : null);
   }
   const sumOf = (s) => ({ sum: s.done.reduce((a, m) => a + (+m.nilai || 0), 0), avg: s.done.length ? s.done.reduce((a, m) => a + (+m.nilai || 0), 0) / s.done.length : null, xp: s.done.reduce((a, m) => a + (+m.hadiah || 0), 0), xpAll: s.ms.reduce((a, m) => a + (+m.hadiah || 0), 0) });
   function openRecap() {
@@ -116,6 +118,19 @@ const Stu = (() => {
     const rows = [{ n: B.user.nama, lv: B.user.level, av: B.user.avatar, me: 1 }].concat(others.map(o => ({ n: o.n, lv: o.lv, av: o.av })));
     openSheet(head('Teman Online', rows.length + ' sedang di dunia') + '<div class="list-s">' + rows.map(r => '<div class="li"><div class="ic" style="padding:0;overflow:hidden">' + avatarSVG(r.av, 30) + '</div><div class="grow"><h4>' + esc(r.n) + (r.me ? ' <span class="pillx xp" style="margin-left:4px">Kamu</span>' : '') + '</h4><small>Level ' + r.lv + '</small></div><span class="online" style="background:none;padding:0"><i></i></span></div>').join('') + '</div>');
   }
+  function openSettings() {
+    const S = Snd.state(), row = (ic, t, key, on) => '<label class="li sw-row"><div class="ic"><span class="material-symbols-outlined">' + ic + '</span></div><div class="grow"><h4>' + t + '</h4></div><span class="sw"><input type="checkbox" data-set="' + key + '"' + (on ? ' checked' : '') + '><i></i></span></label>';
+    openSheet(head('Pengaturan', 'Suara & tampilan') + '<div class="list-s">' + row('music_note', 'Musik latar', 'music', S.music) + row('volume_up', 'Efek suara', 'sfx', S.sfx) + '<div class="li"><div class="ic"><span class="material-symbols-outlined">tune</span></div><div class="grow"><h4>Volume</h4><input type="range" class="rng" min="0" max="100" value="' + Math.round(S.vol * 100) + '" data-set="vol" aria-label="Volume"></div></div>' +
+      row('badge', 'Tampilkan nama pemain', 'names', UI.names) + row('lightbulb', 'Tampilkan petunjuk teks', 'hints', UI.hints) + '</div><div class="acts2"><button class="btnq" data-a="costume2">Ganti Kostum</button><button class="btnq" data-a="howto">Cara Bermain</button></div>');
+  }
+  function setPref(t) {
+    const k = t.dataset.set; if (k === 'vol') return Snd.set('vol', (+t.value || 0) / 100); if (k === 'music' || k === 'sfx') { Snd.unlock(); return Snd.set(k, t.checked); }
+    UI[k] = t.checked; store.set('ev_ui', UI); applyUI();
+  }
+  function openHowTo() {
+    const it = (ic, t) => '<div class="li"><div class="ic"><span class="material-symbols-outlined fill">' + ic + '</span></div><div class="grow"><h4 style="font-weight:600;font-size:14px">' + t + '</h4></div></div>';
+    openSheet(head('Cara Bermain') + '<div class="list-s">' + it('gamepad', 'Joystick: dorong ke atas untuk maju, kiri/kanan untuk belok.') + it('swipe', 'Geser layar ke kiri/kanan untuk melihat sekeliling.') + it('touch_app', 'Dekati tanda (!) lalu tekan Interaksi.') + it('navigation', 'Panah ➤ menunjuk misi berikutnya.') + it('flag', 'Ketuk lencana misi di atas untuk melihat rekap nilai.') + '</div><div class="acts2"><button class="btn3" data-a="close"><span>Mengerti</span></button></div>');
+  }
   function openCostume() {
     openSheet(head('Ganti Kostum', 'Pilih avatar baru') + '<div class="avgrid mt16">' + AVATARS.map((a, i) => '<button type="button" class="avb' + (i === B.user.avatar ? ' on' : '') + '" data-a="av" data-i="' + i + '" aria-label="' + a.n + '">' + avatarSVG(i, 46) + '<span class="ck"><span class="material-symbols-outlined fill" style="font-size:16px">check</span></span></button>').join('') + '</div>');
   }
@@ -136,7 +151,7 @@ const Stu = (() => {
       A = { aid, as: d.as, misi: d.misi, soal: d.soal, idx: 0, ans, dirty, endsAt: d.endsAt, paused: false, frozen: 0, events: loc.events || [], mode: d.as.jenis === 'Latihan Harian' ? 'misi' : 'ujian', locked: {}, finishing: !!loc.finishing, done: false, vio: 0, busy: false, last: {}, base: { w: innerWidth, h: innerHeight } };
       A.soal.forEach(q => { if (A.mode === 'misi' && ans[q.id] && String(ans[q.id].a).trim()) A.locked[q.id] = 1; });
       const f = A.soal.findIndex(q => !(A.ans[q.id] && String(A.ans[q.id].a).trim())); A.idx = f < 0 ? 0 : f;
-      A.timer = setInterval(tick, 500); A.fl = setInterval(() => { if (!A.finishing) flush(false).catch(() => { }); }, 8000); if (A.mode === 'ujian') attachGuard();
+      A.timer = setInterval(tick, 500); A.fl = setInterval(() => { if (!A.finishing) flush(false).catch(() => { }); }, 8000); if (A.mode === 'ujian') attachGuard(); Snd.music(A.mode === 'ujian' ? 'ujian' : 'dunia');
       hud(); if (A.mode === 'misi') renderMission(); else { closeSheet(); showView('v-ujian'); renderExam(); }
       if (A.finishing) finish(true);
     } catch (e) { delete $('#ov').dataset.lock; closeSheet(); toast(e.message, 'er', 4500); if (e.code === 'SELESAI') apiT('apiStudentBoot').then(refresh).catch(() => { }); }
@@ -237,7 +252,7 @@ const Stu = (() => {
     hud(); if (World.ok) World.setMissions(B.missions); store.set('ev_boot_siswa', B);
     const res = {}; (h.results || []).forEach(r => res[r.sid] = r);
     const detail = mis && h.results ? '<div class="list-s">' + a.soal.map((q, i) => { const r = res[q.id]; return '<div class="li"><div class="ic" style="color:' + (r && r.benar ? 'var(--ok)' : r && r.benar === false ? 'var(--err)' : 'var(--on-v)') + '"><span class="material-symbols-outlined fill">' + (r && r.benar ? 'check_circle' : r && r.benar === false ? 'cancel' : 'hourglass_top') + '</span></div><div class="grow"><h4 style="font-size:13px;line-height:18px">' + (i + 1) + '. ' + esc(q.teks).slice(0, 80) + (q.teks.length > 80 ? '…' : '') + '</h4>' + (r && r.benar === false ? '<small>Kunci: ' + esc(r.kunci) + '</small>' : '') + '</div></div>'; }).join('') + '</div>' : '';
-    showView('v-world'); World.start();
+    showView('v-world'); World.start(); Snd.music('dunia'); Snd.sfx(mis && stat().all ? 'fanfare' : h.lulus ? 'win' : 'ok');
     openSheet('<div class="grab"></div><div class="result"><span class="material-symbols-outlined fill" style="font-size:44px;color:' + (h.lulus ? 'var(--ok)' : 'var(--pri)') + '">' + (h.lulus ? 'emoji_events' : 'flag_circle') + '</span><h2 style="margin:6px 0 0;font-size:20px;font-weight:800">' + (h.status === 'Perlu Dinilai' ? 'Terkirim! Menunggu penilaian uraian' : h.lulus ? 'Hebat, kamu tuntas!' : 'Selesai, terus semangat!') + '</h2><div class="big ' + (h.lulus ? '' : 'bad') + '">' + num(h.nilai) + '</div><div class="mut">Nilai sementara • KKM ' + h.kkm + '</div></div>' +
       '<div class="rgrid"><div>Pilihan Ganda<b>' + h.pg[0] + '/' + h.pg[1] + '</b></div><div>Isian<b>' + h.isian[0] + '/' + h.isian[1] + '</b></div><div>Uraian<b>' + (h.status === 'Perlu Dinilai' ? 'Dinilai guru' : h.uraian[0] + '/' + h.uraian[1]) + '</b></div></div>' +
       '<div class="row between mt8"><span class="pillx xp"><span class="material-symbols-outlined fill" style="font-size:14px">stars</span>+' + (h.gain || 0) + ' XP</span><span class="mut" style="font-size:12px">Level ' + h.level + ' • ' + (h.poin || 0) + ' poin' + (!mis ? ' • Integritas ' + h.integritas + '%' : '') + '</span></div>' + (detail ? '<div class="mt12">' + detail + '</div>' : '') + (B.missions.length ? '<div class="mt12">' + banner(stat()) + '</div>' : '') + '<div class="acts2">' + (B.missions.length ? '<button class="btnq" data-a="recap">Rekap Nilai</button>' : '') + '<button class="btn3" data-a="close"><span>Kembali ke Dunia</span></button></div>');
@@ -272,7 +287,7 @@ const Stu = (() => {
   function bindOnce() {
     if (bound) return; bound = true;
     World.onInteract(m => begin(m.aid, m));
-    $('#bMisi').addEventListener('click', openMissions); $('#mProg').addEventListener('click', openRecap); $('#bFriends').addEventListener('click', openFriends); $('#bCostume').addEventListener('click', openCostume); $('#bMap').addEventListener('click', openMap);
+    $('#bMisi').addEventListener('click', openMissions); $('#mProg').addEventListener('click', openRecap); $('#bFriends').addEventListener('click', openFriends); $('#bSet').addEventListener('click', openSettings); $('#sheet').addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-set]')) setPref(e.target); }); $('#sheet').addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-set]')) setPref(e.target); }); $('#bMap').addEventListener('click', openMap);
     $('#bPause').addEventListener('click', () => { World.stop(); $('#pausePane').classList.remove('hide'); }); $('#pResume').addEventListener('click', () => { $('#pausePane').classList.add('hide'); World.start(); }); $('#pExit').addEventListener('click', () => { $('#pausePane').classList.add('hide'); logout(); });
     $('#examBanGo').addEventListener('click', () => begin($('#examBan').dataset.id)); $('#btnLogoutS').addEventListener('click', logout);
     $('#exBack').addEventListener('click', () => openSheet(head('Keluar dari ujian?') + '<p class="mut">Waktu ujian <b>tetap berjalan</b> dan keluar dari layar ujian akan tercatat. Yakin?</p><div class="acts2"><button class="btnq" data-a="close">Tetap di ujian</button><button class="btn3" data-a="leave"><span>Keluar sementara</span></button></div>'));
@@ -282,7 +297,7 @@ const Stu = (() => {
       else if (a === 'opt') { const q = A.soal[A.idx]; setAns(q.id, q.opsi[+b.dataset.i]); $$('.opt', $('#sheet')).forEach((o, i) => { o.classList.toggle('on', i === +b.dataset.i); }); }
       else if (a === 'msend') mSend(); else if (a === 'mclose') { closeSheet(); toast('Misi dijeda. Lanjutkan lewat tanda (!) atau panel Misi — waktu tetap berjalan.', 'in', 4500); }
       else if (a === 'fin') { closeSheet(); finish(true); } else if (a === 'leave') { closeSheet(); if (A) ev('KELUAR_APLIKASI', 'Keluar dari layar ujian'); showView('v-world'); World.start(); }
-      else if (a === 'recap') openRecap(); else if (a === 'goto') { const m = B.missions.find(x => x.id === b.dataset.id); World.setTarget(b.dataset.id); closeSheet(); toast('Ikuti panah ➤ di layar menuju ' + (m ? locName(m) : 'misi') + '.', 'in', 4000); }
+      else if (a === 'recap') openRecap(); else if (a === 'costume2') openCostume(); else if (a === 'howto') openHowTo(); else if (a === 'goto') { const m = B.missions.find(x => x.id === b.dataset.id); World.setTarget(b.dataset.id); closeSheet(); toast('Ikuti panah ➤ di layar menuju ' + (m ? locName(m) : 'misi') + '.', 'in', 4000); }
       else if (a === 'av') { const i = +b.dataset.i; B.user.avatar = i; hud(); closeSheet(); apiT('apiUpdateAvatar', i).catch(e => toast(e.message, 'er')); if (App.view === 'v-profile') renderProfile(); }
     });
     $('#sheet').addEventListener('input', e => { if (A && A.mode === 'misi' && e.target.matches('[data-in]')) setAns(A.soal[A.idx].id, e.target.value); });
@@ -300,6 +315,6 @@ const Stu = (() => {
     document.addEventListener('visibilitychange', () => { if (document.hidden) World.stop(); else if (App.view === 'v-world' && $('#pausePane').classList.contains('hide')) World.start(); });
     document.addEventListener('ev:online', () => { if (A) flush(false).catch(() => { }); });
   }
-  function stop() { syncOn = false; clearTimeout(syncT); if (A) { clearInterval(A.timer); clearInterval(A.fl); detachGuard(); A = null; } World.stop(); World.reset(); B = null; closeSheet(); }
+  function stop() { Snd.music(null); syncOn = false; clearTimeout(syncT); if (A) { clearInterval(A.timer); clearInterval(A.fl); detachGuard(); A = null; } World.stop(); World.reset(); B = null; closeSheet(); }
   return { initJoin, enter, refresh, stop, openRanks, openProfile };
 })();

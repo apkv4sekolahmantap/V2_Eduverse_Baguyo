@@ -186,3 +186,18 @@ Agar tidak tersesat: **sinar kuning** menjulang di setiap misi yang belum selesa
 - Bisa dibuka dari lencana, panel **Misi & Ujian**, hasil tiap misi, dan tab **Profil → Nilai Saya**.
 
 **Rekap Nilai (guru):** tab **Per Kelas • Semua Misi** kini punya kolom **Status Misi** (`✓ Semua misi selesai` / `⚠ Belum selesai: N misi`), ringkasan jumlah siswa yang tuntas semua misi, status di Rapor siswa, dan kolom di unduhan Excel.
+
+
+---
+## M. Kamera ikut belok, tampilan HP lebih bersih, musik & suara
+**Hanya frontend yang berubah — `Kode.gs` dan `appsscript.json` TIDAK perlu diganti.** Timpa berkas lama (kecuali `js/config.js`), lalu `git add .` → `git commit` → `git push` → **Ctrl+Shift+R**. Ada berkas baru: `js/audio.js`.
+
+**Kontrol & kamera:** karakter selalu tampil menghadap ke depan dan kamera berada di belakangnya.
+- Joystick **atas** = maju, **bawah** = mundur (tetap menghadap depan), **kiri/kanan** = belok — karakter dan pandangan berputar bersama sehingga pemandangan kiri-kanan terlihat.
+- **Geser layar** ke kiri/kanan untuk melihat sekeliling. Di laptop: panah/WASD untuk jalan & belok, **Q/R** memutar pandangan, **E/Enter** interaksi, **Spasi** lompat.
+- Pemain lain juga tampil menghadap arah pandangnya. Sudut pandang lebih lebar di HP.
+- Panah ➤ misi selalu relatif terhadap arah hadap Anda.
+
+**Layar HP lebih bersih:** tulisan petunjuk tidak lagi tampil terus. Teks hanya muncul saat dekat misi (`📍 nama misi`). Lencana misi diringkas (`🚩 2/4` atau `✔ Selesai`), panah hanya menampilkan jarak, jumlah online hanya angka, nama pemain hanya untuk 5 teman terdekat, dan notifikasi maksimal 2 sekaligus. Ketuk **⚙ Pengaturan** untuk: *Tampilkan nama pemain*, *Tampilkan petunjuk teks* (mati secara bawaan — nyalakan bila ingin teks muncul), dan **Cara Bermain**.
+
+**Musik & suara (tanpa berkas audio, dibuat langsung di browser):** musik latar ceria di dunia, musik tenang saat ujian, serta efek suara: ketuk tombol, lompat, buka misi, notifikasi, nilai misi, menang, dan fanfare saat **semua misi selesai**. Atur di **⚙ Pengaturan**: musik, efek, dan volume (tersimpan di perangkat). Browser baru memutar suara setelah layar disentuh pertama kali — itu normal.
