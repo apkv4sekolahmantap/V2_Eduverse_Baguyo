@@ -197,9 +197,9 @@ const World = (() => {
     if (anim) anim(t / 1000, dt);
     renderer.render(scene, camera);
     // label & marker (DOM overlay)
-    const v = new T.Vector3();
+    const v = new T.Vector3(); v.set(st.x, 3.9, st.z); const meEl = label('me', meInfo.nama, 'me'); if (opts.names) place(meEl, v, W, H); else meEl.style.display = 'none';
     const arr = []; remotes.forEach((r, id) => arr.push([id, r, Math.hypot(r.g.position.x - st.x, r.g.position.z - st.z)])); arr.sort((a, b) => a[2] - b[2]);
-    arr.forEach((a, i) => { const el = label(a[0], a[1].text); if (opts.names && i < 5 && a[2] < 20) { v.set(a[1].g.position.x, 3.9, a[1].g.position.z); place(el, v, W, H); } else el.style.display = 'none'; });
+    arr.forEach((a, i) => { const el = label(a[0], a[1].text); if (opts.names && i < 40 && a[2] < 90) { v.set(a[1].g.position.x, 3.9, a[1].g.position.z); place(el, v, W, H); el.style.opacity = a[2] < 28 ? '1' : '.8'; } else el.style.display = 'none'; });
     let nm = null, nd = 1e9;
     missions.forEach(ms => { const s = SLOT[ms.lokasi]; if (!s) return; const d = Math.hypot(s.x - st.x, s.z - st.z), el = markers[ms.id]; if (!el) return; v.set(s.x, 5.2, s.z); if (place(el, v, W, H)) { el.lastChild.textContent = d < 30 && ms.status !== 'selesai' ? Math.round(d) + 'm' : ''; } if (ms.status !== 'selesai' && d < nd) { nd = d; nm = ms; } });
     const was = near; near = nd < 6 ? nm : null; if (was !== near) { $('#bAct').classList.toggle('near', !!near); if (near) Snd.sfx('open'); }
